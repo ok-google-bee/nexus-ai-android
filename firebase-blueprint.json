@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "A user-owned AI conversation session with mode, model, parameter settings, and rolling summary.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "mode": { "type": "string", "enum": ["rule", "llm", "rag", "agent"] },
+        "modelId": { "type": "string" },
+        "systemPrompt": { "type": "string" },
+        "summary": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "totalTokens": { "type": "integer" },
+        "temperature": { "type": "number" },
+        "maxTokens": { "type": "integer" },
+        "memoryEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["title", "mode", "modelId", "systemPrompt", "messageCount", "totalTokens", "temperature", "maxTokens", "memoryEnabled", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message turn within a ChatSession, including telemetry, citations, and agent execution trace.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "assistant", "system"] },
+        "text": { "type": "string" },
+        "mode": { "type": "string", "enum": ["rule", "llm", "rag", "agent"] },
+        "modelId": { "type": "string" },
+        "meta": { "type": "string" },
+        "sourceBadge": { "type": "string" },
+        "promptTokens": { "type": "integer" },
+        "outputTokens": { "type": "integer" },
+        "latencyMs": { "type": "integer" },
+        "injectedMemoryCount": { "type": "integer" },
+        "orderIndex": { "type": "integer" },
+        "citations": { "type": "array" },
+        "agentSteps": { "type": "array" },
+        "attachmentNames": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["role", "text", "mode", "modelId", "meta", "sourceBadge", "promptTokens", "outputTokens", "latencyMs", "injectedMemoryCount", "orderIndex", "createdAt"]
+    },
+    "MemoryEntry": {
+      "title": "MemoryEntry",
+      "description": "A persistent user-approved memory fact used for relevant context retrieval.",
+      "type": "object",
+      "properties": {
+        "content": { "type": "string" },
+        "category": { "type": "string", "enum": ["preference", "fact", "project", "instruction"] },
+        "approved": { "type": "boolean" },
+        "sourceSessionId": { "type": "string" },
+        "usageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["content", "category", "approved", "sourceSessionId", "usageCount", "createdAt", "updatedAt"]
+    },
+    "KnowledgeDocument": {
+      "title": "KnowledgeDocument",
+      "description": "A document stored in the user's RAG Knowledge Base.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["user_note", "imported_file", "web_research"] },
+        "sourceUrl": { "type": "string" },
+        "reliability": { "type": "string", "enum": ["verified_web", "user_knowledge", "peer_reviewed"] },
+        "chunkCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["title", "content", "sourceType", "sourceUrl", "reliability", "chunkCount", "createdAt", "updatedAt"]
+    },
+    "BenchmarkRun": {
+      "title": "BenchmarkRun",
+      "description": "A recorded evaluation benchmark run measuring model and mode performance.",
+      "type": "object",
+      "properties": {
+        "suiteName": { "type": "string" },
+        "modelId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["rule", "llm", "rag", "agent"] },
+        "totalCases": { "type": "integer" },
+        "passedCases": { "type": "integer" },
+        "avgLatencyMs": { "type": "integer" },
+        "totalTokens": { "type": "integer" },
+        "toolSuccessRate": { "type": "number" },
+        "citationAccuracy": { "type": "number" },
+        "contextRetentionScore": { "type": "number" },
+        "codingScore": { "type": "number" },
+        "caseResults": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["suiteName", "modelId", "mode", "totalCases", "passedCases", "avgLatencyMs", "totalTokens", "toolSuccessRate", "citationAccuracy", "contextRetentionScore", "codingScore", "createdAt"]
+    },
+    "KeywordRuleDoc": {
+      "title": "KeywordRuleDoc",
+      "description": "A user-configurable rule for the Rule-Based chatbot comparison engine.",
+      "type": "object",
+      "properties": {
+        "keywords": { "type": "array" },
+        "reply": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["keywords", "reply", "enabled", "createdAt", "updatedAt"]
+    },
+    "NexusProject": {
+      "title": "NexusProject",
+      "description": "A user-owned NEXUS AI workspace project compatible with Web + Windows sync.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "files": { "type": "array" },
+        "tags": { "type": "array" },
+        "syncVersion": { "type": "integer" },
+        "syncStatus": { "type": "string", "enum": ["local_only", "pending", "synced", "conflict"] },
+        "deletedAtIso": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "description", "files", "tags", "syncVersion", "syncStatus", "createdAt", "updatedAt"]
+    },
+    "NexusMediaItem": {
+      "title": "NexusMediaItem",
+      "description": "Multimodal Studio creation, recording, or analysis artifact owned by the user.",
+      "type": "object",
+      "properties": {
+        "mediaType": { "type": "string", "enum": ["image", "video", "audio", "voice"] },
+        "title": { "type": "string" },
+        "prompt": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "localPath": { "type": "string" },
+        "storageRef": { "type": "string" },
+        "providerId": { "type": "string" },
+        "durationMs": { "type": "integer" },
+        "syncVersion": { "type": "integer" },
+        "syncStatus": { "type": "string", "enum": ["local_only", "pending", "synced", "conflict"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["mediaType", "title", "prompt", "mimeType", "localPath", "storageRef", "providerId", "durationMs", "syncVersion", "syncStatus", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "User chat sessions"
+    },
+    "/users/{userId}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a user chat session"
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryEntry" },
+      "description": "Persistent user-approved memories"
+    },
+    "/users/{userId}/knowledgeDocs/{docId}": {
+      "schema": { "$ref": "#/entities/KnowledgeDocument" },
+      "description": "User RAG knowledge base documents"
+    },
+    "/users/{userId}/benchmarks/{runId}": {
+      "schema": { "$ref": "#/entities/BenchmarkRun" },
+      "description": "User benchmark evaluation runs"
+    },
+    "/users/{userId}/rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/KeywordRuleDoc" },
+      "description": "Customizable keyword rules for Rule-Based mode"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/NexusProject" },
+      "description": "User NEXUS projects"
+    },
+    "/users/{userId}/mediaItems/{mediaId}": {
+      "schema": { "$ref": "#/entities/NexusMediaItem" },
+      "description": "User Multimodal Studio media history"
+    }
+  }
+}

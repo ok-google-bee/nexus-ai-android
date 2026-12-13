@@ -1,0 +1,243 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMode(mode) {
+      return mode in ['rule', 'llm', 'rag', 'agent'];
+    }
+
+    function isValidSyncStatus(status) {
+      return status in ['local_only', 'pending', 'synced', 'conflict'];
+    }
+
+    function isValidChatSession(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.mode is string && isValidMode(data.mode) &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+             data.systemPrompt is string && data.systemPrompt.size() <= 4000 &&
+             (!('summary' in data) || (data.summary is string && data.summary.size() <= 8000)) &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             data.totalTokens is int && data.totalTokens >= 0 && data.totalTokens <= 10000000 &&
+             (data.temperature is float || data.temperature is int) && data.temperature >= 0.0 && data.temperature <= 2.0 &&
+             data.maxTokens is int && data.maxTokens >= 128 && data.maxTokens <= 8192 &&
+             data.memoryEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return data.role in ['user', 'assistant', 'system'] &&
+             data.text is string && data.text.size() <= 60000 &&
+             data.mode is string && isValidMode(data.mode) &&
+             data.modelId is string && data.modelId.size() <= 80 &&
+             data.meta is string && data.meta.size() <= 500 &&
+             data.sourceBadge is string && data.sourceBadge.size() <= 80 &&
+             data.promptTokens is int && data.promptTokens >= 0 && data.promptTokens <= 1000000 &&
+             data.outputTokens is int && data.outputTokens >= 0 && data.outputTokens <= 1000000 &&
+             data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 600000 &&
+             data.injectedMemoryCount is int && data.injectedMemoryCount >= 0 && data.injectedMemoryCount <= 100 &&
+             data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 100000 &&
+             (!('citations' in data) || (data.citations is list && data.citations.size() <= 12 && (data.citations.size() == 0 || data.citations[0] is map))) &&
+             (!('agentSteps' in data) || (data.agentSteps is list && data.agentSteps.size() <= 15 && (data.agentSteps.size() == 0 || data.agentSteps[0] is map))) &&
+             (!('attachmentNames' in data) || (data.attachmentNames is list && data.attachmentNames.size() <= 10 && (data.attachmentNames.size() == 0 || data.attachmentNames[0] is string))) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMemoryEntry(data) {
+      return data.content is string && data.content.size() >= 1 && data.content.size() <= 1000 &&
+             data.category in ['preference', 'fact', 'project', 'instruction'] &&
+             data.approved is bool &&
+             data.sourceSessionId is string && data.sourceSessionId.size() <= 128 &&
+             data.usageCount is int && data.usageCount >= 0 && data.usageCount <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidKnowledgeDoc(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 50000 &&
+             data.sourceType in ['user_note', 'imported_file', 'web_research'] &&
+             data.sourceUrl is string && data.sourceUrl.size() <= 500 &&
+             data.reliability in ['verified_web', 'user_knowledge', 'peer_reviewed'] &&
+             data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBenchmarkRun(data) {
+      return data.suiteName is string && data.suiteName.size() >= 1 && data.suiteName.size() <= 120 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+             data.mode is string && isValidMode(data.mode) &&
+             data.totalCases is int && data.totalCases >= 1 && data.totalCases <= 50 &&
+             data.passedCases is int && data.passedCases >= 0 && data.passedCases <= 50 &&
+             data.avgLatencyMs is int && data.avgLatencyMs >= 0 && data.avgLatencyMs <= 600000 &&
+             data.totalTokens is int && data.totalTokens >= 0 && data.totalTokens <= 10000000 &&
+             (data.toolSuccessRate is float || data.toolSuccessRate is int) && data.toolSuccessRate >= 0.0 && data.toolSuccessRate <= 1.0 &&
+             (data.citationAccuracy is float || data.citationAccuracy is int) && data.citationAccuracy >= 0.0 && data.citationAccuracy <= 1.0 &&
+             (data.contextRetentionScore is float || data.contextRetentionScore is int) && data.contextRetentionScore >= 0.0 && data.contextRetentionScore <= 1.0 &&
+             (data.codingScore is float || data.codingScore is int) && data.codingScore >= 0.0 && data.codingScore <= 1.0 &&
+             (!('caseResults' in data) || (data.caseResults is list && data.caseResults.size() <= 30 && (data.caseResults.size() == 0 || data.caseResults[0] is map))) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidKeywordRule(data) {
+      return data.keywords is list && data.keywords.size() >= 1 && data.keywords.size() <= 15 && data.keywords[0] is string &&
+             data.reply is string && data.reply.size() >= 1 && data.reply.size() <= 1000 &&
+             data.enabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNexusProject(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.files is list && data.files.size() <= 20 && (data.files.size() == 0 || data.files[0] is map) &&
+             data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string) &&
+             data.syncVersion is int && data.syncVersion >= 1 && data.syncVersion <= 1000000 &&
+             data.syncStatus is string && isValidSyncStatus(data.syncStatus) &&
+             (!('deletedAtIso' in data) || (data.deletedAtIso is string && data.deletedAtIso.size() <= 64)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNexusMediaItem(data) {
+      return data.mediaType in ['image', 'video', 'audio', 'voice'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.prompt is string && data.prompt.size() <= 2000 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+             data.localPath is string && data.localPath.size() <= 500 &&
+             data.storageRef is string && data.storageRef.size() <= 500 &&
+             data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 80 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 36000000 &&
+             data.syncVersion is int && data.syncVersion >= 1 && data.syncVersion <= 1000000 &&
+             data.syncStatus is string && isValidSyncStatus(data.syncStatus) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/sessions/{sessionId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(sessionId);
+      allow create: if isOwner(userId) && isValidId(sessionId) &&
+                       incoming().keys().hasAll(['title', 'mode', 'modelId', 'systemPrompt', 'messageCount', 'totalTokens', 'temperature', 'maxTokens', 'memoryEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'mode', 'modelId', 'systemPrompt', 'summary', 'messageCount', 'totalTokens', 'temperature', 'maxTokens', 'memoryEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidChatSession(incoming());
+      allow update: if isOwner(userId) && isValidId(sessionId) &&
+                       isValidChatSession(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'modelId', 'systemPrompt', 'summary', 'messageCount', 'totalTokens', 'temperature', 'maxTokens', 'memoryEnabled', 'updatedAt']);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId) && isValidId(sessionId);
+        allow get, delete: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+        allow create: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId) &&
+                         incoming().keys().hasAll(['role', 'text', 'mode', 'modelId', 'meta', 'sourceBadge', 'promptTokens', 'outputTokens', 'latencyMs', 'injectedMemoryCount', 'orderIndex', 'createdAt']) &&
+                         incoming().keys().hasOnly(['role', 'text', 'mode', 'modelId', 'meta', 'sourceBadge', 'promptTokens', 'outputTokens', 'latencyMs', 'injectedMemoryCount', 'orderIndex', 'citations', 'agentSteps', 'attachmentNames', 'createdAt']) &&
+                         isValidChatMessage(incoming());
+        allow update: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId) &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().role == existing().role &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['text', 'mode', 'modelId', 'meta', 'sourceBadge', 'promptTokens', 'outputTokens', 'latencyMs', 'injectedMemoryCount', 'citations', 'agentSteps', 'attachmentNames']);
+      }
+    }
+
+    match /users/{userId}/memories/{memoryId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(memoryId);
+      allow create: if isOwner(userId) && isValidId(memoryId) &&
+                       incoming().keys().hasAll(['content', 'category', 'approved', 'sourceSessionId', 'usageCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['content', 'category', 'approved', 'sourceSessionId', 'usageCount', 'createdAt', 'updatedAt']) &&
+                       isValidMemoryEntry(incoming());
+      allow update: if isOwner(userId) && isValidId(memoryId) &&
+                       isValidMemoryEntry(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['content', 'category', 'approved', 'usageCount', 'updatedAt']);
+    }
+
+    match /users/{userId}/knowledgeDocs/{docId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(docId);
+      allow create: if isOwner(userId) && isValidId(docId) &&
+                       incoming().keys().hasAll(['title', 'content', 'sourceType', 'sourceUrl', 'reliability', 'chunkCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'content', 'sourceType', 'sourceUrl', 'reliability', 'chunkCount', 'createdAt', 'updatedAt']) &&
+                       isValidKnowledgeDoc(incoming());
+      allow update: if isOwner(userId) && isValidId(docId) &&
+                       isValidKnowledgeDoc(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'sourceType', 'sourceUrl', 'reliability', 'chunkCount', 'updatedAt']);
+    }
+
+    match /users/{userId}/benchmarks/{runId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(runId);
+      allow create: if isOwner(userId) && isValidId(runId) &&
+                       incoming().keys().hasAll(['suiteName', 'modelId', 'mode', 'totalCases', 'passedCases', 'avgLatencyMs', 'totalTokens', 'toolSuccessRate', 'citationAccuracy', 'contextRetentionScore', 'codingScore', 'createdAt']) &&
+                       incoming().keys().hasOnly(['suiteName', 'modelId', 'mode', 'totalCases', 'passedCases', 'avgLatencyMs', 'totalTokens', 'toolSuccessRate', 'citationAccuracy', 'contextRetentionScore', 'codingScore', 'caseResults', 'createdAt']) &&
+                       isValidBenchmarkRun(incoming());
+    }
+
+    match /users/{userId}/rules/{ruleId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(ruleId);
+      allow create: if isOwner(userId) && isValidId(ruleId) &&
+                       incoming().keys().hasAll(['keywords', 'reply', 'enabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['keywords', 'reply', 'enabled', 'createdAt', 'updatedAt']) &&
+                       isValidKeywordRule(incoming());
+      allow update: if isOwner(userId) && isValidId(ruleId) &&
+                       isValidKeywordRule(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['keywords', 'reply', 'enabled', 'updatedAt']);
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(projectId);
+      allow create: if isOwner(userId) && isValidId(projectId) &&
+                       incoming().keys().hasAll(['name', 'description', 'files', 'tags', 'syncVersion', 'syncStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'files', 'tags', 'syncVersion', 'syncStatus', 'deletedAtIso', 'createdAt', 'updatedAt']) &&
+                       isValidNexusProject(incoming());
+      allow update: if isOwner(userId) && isValidId(projectId) &&
+                       isValidNexusProject(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'files', 'tags', 'syncVersion', 'syncStatus', 'deletedAtIso', 'updatedAt']);
+    }
+
+    match /users/{userId}/mediaItems/{mediaId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(mediaId);
+      allow create: if isOwner(userId) && isValidId(mediaId) &&
+                       incoming().keys().hasAll(['mediaType', 'title', 'prompt', 'mimeType', 'localPath', 'storageRef', 'providerId', 'durationMs', 'syncVersion', 'syncStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['mediaType', 'title', 'prompt', 'mimeType', 'localPath', 'storageRef', 'providerId', 'durationMs', 'syncVersion', 'syncStatus', 'createdAt', 'updatedAt']) &&
+                       isValidNexusMediaItem(incoming());
+      allow update: if isOwner(userId) && isValidId(mediaId) &&
+                       isValidNexusMediaItem(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'prompt', 'localPath', 'storageRef', 'syncVersion', 'syncStatus', 'updatedAt']);
+    }
+  }
+}

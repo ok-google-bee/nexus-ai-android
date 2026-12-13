@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">NEXUS AI</string>
+    <string name="notification_channel_tasks">NEXUS Background Tasks</string>
+    <string name="notification_channel_tasks_desc">Sync status, benchmark completions, and media exports</string>
+</resources>
